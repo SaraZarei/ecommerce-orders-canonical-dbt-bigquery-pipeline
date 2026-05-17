@@ -1,0 +1,85 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Raw landing tables ingested directly from source systems (Amazon Seller
+      Central exports and Shopify API). These tables contain data exactly as
+      received — no business logic applied.
+    database: "{{ var('bq_project') }}"
+    schema: analytics_500550161
+    tags: ["raw", "source"]
+
+    tables:
+      - name: very_raw_amazon_orders
+        description: >
+          Amazon order report rows landed from S3 TSV exports via the ingestion
+          pipeline. One row per order per report file — duplicates across runs
+          are expected and resolved in staging.
+        columns:
+          - name: amazon_order_id
+            description: Amazon's native order identifier (e.g. 114-1234567-1234567)
+          - name: purchase_date
+            description: Timestamp when the customer placed the order
+          - name: last_updated_date
+            description: Timestamp of the most recent status update on this order
+          - name: order_status
+            description: Raw order status string from Amazon (Shipped, Cancelled, Pending, …)
+          - name: fulfillment_channel
+            description: AFN (Fulfilled by Amazon) or MFN (Merchant Fulfilled)
+          - name: order_total
+            description: Gross order amount in the order currency (FLOAT — cast to NUMERIC in staging)
+          - name: currency
+            description: ISO-4217 currency code (raw, may contain casing/whitespace issues)
+          - name: ship_country
+            description: ISO-3166-1 alpha-2 shipping country code (raw)
+          - name: buyer_id
+            description: Anonymous buyer identifier provided by Amazon
+          - name: ingested_at
+            description: Timestamp when this record was inserted into the raw table
+          - name: source_file
+            description: S3 key / file name that this row originated from
+          - name: report_date
+            description: Business date the Amazon report covers
+
+        freshness:
+          warn_after: {count: 1, period: day}
+          error_after: {count: 2, period: day}
+        loaded_at_field: ingested_at
+
+      - name: very_raw_shopify_orders
+        description: >
+          Shopify order records pulled from the Shopify REST/GraphQL API and
+          landed here. One row per order snapshot — updated records may appear
+          multiple times across ingestion runs.
+        columns:
+          - name: id
+            description: Shopify's native order ID
+          - name: customer_id
+            description: Shopify customer ID
+          - name: email
+            description: Customer email address
+          - name: created_at
+            description: Order creation timestamp (Shopify)
+          - name: processed_at
+            description: Order processing timestamp (Shopify)
+          - name: financial_status
+            description: Payment status (paid, pending, refunded, …)
+          - name: fulfillment_status
+            description: Fulfillment status (fulfilled, unfulfilled, partial, …)
+          - name: total_price
+            description: Gross order total including taxes and shipping
+          - name: subtotal_price
+            description: Order subtotal before taxes and shipping
+          - name: total_discounts
+            description: Total discount amount applied
+          - name: total_tax
+            description: Total tax collected
+          - name: currency
+            description: ISO-4217 currency code (raw)
+          - name: shipping_country
+            description: ISO-3166-1 alpha-2 shipping country code (raw)
+          - name: test
+            description: Boolean — true if this is a Shopify test order
+          - name: tags
+            description: Comma-separated order tags set by the merchant

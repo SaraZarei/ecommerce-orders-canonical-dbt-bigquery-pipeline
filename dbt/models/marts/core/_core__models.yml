@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: mart_fact_orders
+    description: >
+      Order-level analytics fact table. Grain: one row per order.
+      Adds is_revenue_eligible and revenue_amount using a consistent
+      business rule (excludes cancelled, refunded/returned, and test orders).
+      Partitioned by order_date; clustered by source_system, global_customer_id.
+    tags: ["marts", "core"]
+    columns:
+      - name: global_order_id
+        description: Globally unique prefixed order key
+        tests:
+          - unique
+          - not_null
+      - name: source_system
+        description: "'amazon' or 'shopify'"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [amazon, shopify]
+      - name: order_date
+        description: Business date of the order
+        tests:
+          - not_null
+      - name: currency_canon
+        description: Uppercased ISO-4217 currency code
+      - name: shipping_country_canon
+        description: Uppercased ISO-3166-1 alpha-2 shipping country
+      - name: order_total_num
+        description: Gross order total as NUMERIC (2 dp)
+      - name: is_revenue_eligible
+        description: >
+          true when not test, not cancelled, not refunded/returned,
+          and order_total_num >= 0 and not null
+        tests:
+          - not_null
+      - name: revenue_amount
+        description: >
+          order_total_num when is_revenue_eligible = true, else 0.
+          Safe to SUM across all rows.
+        tests:
+          - not_null
+
+  - name: mart_dim_customers
+    description: >
+      Customer dimension. Grain: global_customer_id × source_system.
+      Lifetime metrics (orders, revenue, first/last dates) computed using
+      revenue-eligible orders only. Includes primary_currency,
+      multi-currency flag, and recency (days_since_last_order_any).
+      Clustered by source_system.
+    tags: ["marts", "core"]
+    columns:
+      - name: global_customer_id
+        description: Prefixed customer key
+        tests:
+          - not_null
+      - name: source_system
+        description: "'amazon' or 'shopify'"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [amazon, shopify]
+      - name: lifetime_revenue
+        description: Sum of revenue_amount across all eligible orders
+        tests:
+          - not_null
+      - name: lifetime_orders_revenue_eligible
+        description: Count of revenue-eligible orders
+        tests:
+          - not_null
+      - name: primary_currency
+        description: Most-used currency among eligible orders
+      - name: num_currencies_used
+        description: Count of distinct currencies used in eligible orders
+      - name: is_multi_currency_customer
+        description: "true when num_currencies_used > 1"
+      - name: days_since_last_order_any
+        description: Days since most recent order (including non-eligible)

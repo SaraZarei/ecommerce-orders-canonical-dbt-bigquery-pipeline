@@ -1,0 +1,32 @@
+# ─────────────────────────────────────────────────────────────
+# profiles.yml  — dbt connection profiles
+# Copy this file to ~/.dbt/profiles.yml and fill in your values.
+# DO NOT commit credentials to source control.
+# ─────────────────────────────────────────────────────────────
+
+ecommerce_orders:
+  target: dev
+
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth                        # use `service-account` for CI/CD
+      project: "analytics_500550161"       # your GCP project id
+      dataset: ecommerce_dev               # dev dataset (keep separate from prod)
+      location: EU                         # dataset region
+      threads: 4
+      timeout_seconds: 300
+      priority: interactive
+      retries: 1
+
+    prod:
+      type: bigquery
+      method: service-account
+      project: "analytics_500550161"
+      dataset: ecommerce_prod
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
+      location: EU
+      threads: 8
+      timeout_seconds: 600
+      priority: batch
+      retries: 2

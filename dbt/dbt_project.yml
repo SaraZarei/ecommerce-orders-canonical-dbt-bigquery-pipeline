@@ -1,0 +1,51 @@
+name: ecommerce_orders
+version: "1.0.0"
+config-version: 2
+
+profile: ecommerce_orders
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # Dataset / project in BigQuery
+  bq_project: "analytics_500550161"
+  # Revenue-eligible order statuses to EXCLUDE
+  non_revenue_statuses: ["CANCELLED", "REFUNDED", "RETURNED"]
+  # Lag threshold for freshness alerting (days)
+  freshness_lag_threshold_days: 2
+  # Minimum valid order date
+  min_order_date: "2010-01-01"
+
+models:
+  ecommerce_orders:
+    staging:
+      +materialized: table
+      +schema: staging
+      amazon:
+        +tags: ["staging", "amazon"]
+      shopify:
+        +tags: ["staging", "shopify"]
+
+    intermediate:
+      +materialized: table
+      +schema: intermediate
+      +tags: ["intermediate"]
+
+    marts:
+      +schema: marts
+      core:
+        +materialized: table
+        +tags: ["marts", "core"]
+      kpi:
+        +materialized: table
+        +tags: ["marts", "kpi"]

@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: stg_amazon_orders
+    description: >
+      Cleaned and validated Amazon orders. Still source-shaped (Amazon schema).
+      Adds cleaned columns, DQ flags, derived business dates, and canonical
+      enum values for order_status and fulfillment_channel.
+      Partitioned by ingest_date; clustered by amazon_order_id.
+    tags: ["staging", "amazon"]
+
+    columns:
+      - name: amazon_order_id
+        description: Raw Amazon order identifier
+      - name: amazon_order_id_cleaned
+        description: Trimmed order ID; NULL when originally blank
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: order_date
+        description: Business date derived from purchase_date (DATE)
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: ingest_date
+        description: Date the record was loaded into BigQuery (used for partitioning)
+      - name: order_total_numeric
+        description: Gross order total cast from FLOAT to NUMERIC
+      - name: currency_cleaned
+        description: Uppercased ISO-4217 currency code; NULL when blank
+      - name: ship_country_cleaned
+        description: Uppercased ISO-3166-1 alpha-2 country code; NULL when blank
+      - name: order_status_cleaned
+        description: Canonical order status (SHIPPED / CANCELLED / COMPLETED / …)
+        tests:
+          - accepted_values:
+              values: [CANCELLED, COMPLETED, PENDING, REFUNDED, RETURNED, SHIPPED, UNSHIPPED]
+              config:
+                severity: warn
+      - name: fulfillment_channel_cleaned
+        description: AMAZON (FBA) or MERCHANT (FBM)
+        tests:
+          - accepted_values:
+              values: [AMAZON, MERCHANT]
+              config:
+                severity: warn
+
+      # ── DQ flags ────────────────────────────────────────────────────────────
+      - name: dq_amazon_order_id_is_null
+        description: "true when order ID is blank/null after cleaning"
+      - name: dq_order_total_is_null
+        description: "true when order_total is NULL"
+      - name: dq_order_total_is_negative
+        description: "true when order_total < 0"
+      - name: dq_purchase_date_is_null
+        description: "true when purchase_date is missing"
+      - name: dq_purchase_date_is_future
+        description: "true when purchase_date is after current_date()"
+      - name: dq_purchase_date_is_too_old
+        description: "true when purchase_date < 2010-01-01"
+      - name: dq_currency_invalid_format
+        description: "true when currency does not match ^[A-Z]{3}$"
+      - name: dq_ship_country_invalid
+        description: "true when ship_country does not match ^[A-Z]{2}$"
+      - name: dq_order_status_is_invalid
+        description: "true when order_status_cleaned is not in the allowed list"
+      - name: dq_source_file_date_mismatch_ingest_date
+        description: "true when date in source_file name != ingest_date"

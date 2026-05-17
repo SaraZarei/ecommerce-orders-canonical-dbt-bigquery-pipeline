@@ -1,0 +1,52 @@
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+*.so
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# ── dbt ───────────────────────────────────────────────────────────────────────
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/.dbt/
+
+# ── Credentials (NEVER commit these) ─────────────────────────────────────────
+*.json
+!sample_data/*.json           # sample data is fine
+gcp-key*.json
+service-account*.json
+credentials*.json
+.gcp/
+
+# ── Airflow local dev ─────────────────────────────────────────────────────────
+logs/
+plugins/
+airflow.cfg
+airflow.db
+webserver_config.py
+standalone_admin_password.txt
+
+# ── IDE / OS ──────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
+.ipynb_checkpoints/
+
+# ── Data files (keep only sample_data/) ──────────────────────────────────────
+*.tsv
+!sample_data/*.tsv
+*.parquet
+*.avro

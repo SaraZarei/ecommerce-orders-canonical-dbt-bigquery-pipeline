@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: mart_kpi_orders_daily_currency
+    description: >
+      Daily order and revenue KPIs broken down by source_system and currency.
+      Grain: order_date × source_system × currency_canon.
+      Primary table for daily revenue dashboards. Currency-separated to prevent
+      incorrect cross-currency totals.
+    tags: ["marts", "kpi"]
+    columns:
+      - name: order_date
+        tests: [not_null]
+      - name: source_system
+        tests:
+          - not_null
+          - accepted_values:
+              values: [amazon, shopify]
+      - name: currency_canon
+        tests: [not_null]
+      - name: orders_total
+        description: Count of distinct orders on this day
+      - name: orders_revenue_eligible
+        description: Count of orders passing the revenue eligibility rule
+      - name: revenue
+        description: Sum of revenue_amount (0 for excluded orders)
+      - name: aov
+        description: Average order value = revenue / orders_revenue_eligible
+      - name: cancelled_orders
+        description: Count of cancelled orders
+      - name: refunded_or_returned_orders
+        description: Count of refunded or returned orders
+      - name: dq_issue_rate
+        description: Fraction of rows with at least one DQ flag
+
+  - name: mart_kpi_orders_country_daily_currency
+    description: >
+      Geo breakdown KPI mart. Grain: order_date × source_system ×
+      shipping_country_canon × currency_canon.
+      Used for country-level revenue maps, AOV by country, and top-destination
+      reports.
+    tags: ["marts", "kpi"]
+    columns:
+      - name: order_date
+        tests: [not_null]
+      - name: source_system
+        tests: [not_null]
+      - name: shipping_country_canon
+        description: ISO-3166-1 alpha-2 shipping country (may be null when unknown)
+      - name: currency_canon
+        tests: [not_null]
+      - name: orders_total
+        description: Distinct orders shipped to this country on this day
+      - name: revenue
+        description: Sum of revenue_amount for this country/currency slice
+      - name: aov
+        description: Average order value for this country/currency slice
+
+  - name: mart_kpi_orders_status_daily
+    description: >
+      Operational monitoring mart. Grain: order_date × source_system ×
+      order_status_canon. Used for cancellation spike detection, pending
+      backlog monitoring, and fulfillment funnel tracking.
+    tags: ["marts", "kpi"]
+    columns:
+      - name: order_date
+        tests: [not_null]
+      - name: source_system
+        tests: [not_null]
+      - name: order_status_canon
+        description: Canonical order status
+      - name: orders
+        description: Distinct order count for this status slice
+      - name: customers
+        description: Distinct customer count for this status slice
+      - name: revenue_eligible_only
+        description: Revenue from eligible orders (0 for cancelled / refunded / test)
+
+  - name: mart_kpi_freshness_lag
+    description: >
+      Pipeline observability mart. Grain: ingest_date × source_system.
+      Tracks data timeliness — average and max lag between order_date and
+      ingest_date, late-arrival rates, and load volumes for SLA monitoring.
+    tags: ["marts", "kpi"]
+    columns:
+      - name: ingest_date
+        tests: [not_null]
+      - name: source_system
+        tests: [not_null]
+      - name: rows_loaded
+        description: Total rows ingested that day
+      - name: orders_loaded
+        description: Distinct orders ingested that day
+      - name: avg_lag_days
+        description: Average days between order_date and ingest_date
+      - name: max_lag_days
+        description: Maximum days between order_date and ingest_date
+      - name: late_orders_gt_threshold
+        description: Count of rows with lag > freshness_lag_threshold_days variable
+      - name: late_rate_gt_threshold
+        description: Fraction of rows exceeding the lag threshold

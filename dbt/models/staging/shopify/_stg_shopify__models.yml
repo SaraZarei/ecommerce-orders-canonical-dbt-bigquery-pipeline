@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: stg_shopify_orders
+    description: >
+      Cleaned and validated Shopify orders. Still source-shaped (Shopify schema).
+      Adds cleaned identifiers, DQ flags, numeric money fields, and
+      uppercased currency / country codes.
+      Partitioned by order_date; clustered by id.
+    tags: ["staging", "shopify"]
+
+    columns:
+      - name: id_cleaned
+        description: Trimmed Shopify order ID; NULL when originally blank
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: order_date
+        description: Business date derived from created_at
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: total_price_numeric
+        description: Gross order total cast to NUMERIC
+      - name: currency_cleaned
+        description: Uppercased ISO-4217 currency code
+      - name: shipping_country_cleaned
+        description: Uppercased ISO-3166-1 alpha-2 country code
+      - name: financial_status_cleaned
+        description: Uppercased Shopify financial status
+
+      # ── DQ flags ────────────────────────────────────────────────────────────
+      - name: dq_id_is_null
+        description: "true when Shopify order id is blank/null"
+      - name: dq_created_at_is_null
+        description: "true when created_at is missing"
+      - name: dq_total_price_is_null
+        description: "true when total_price is NULL"
+      - name: dq_total_price_is_negative
+        description: "true when total_price < 0"
+      - name: dq_currency_invalid_format
+        description: "true when currency is not 3 uppercase letters"
+      - name: dq_shipping_country_invalid_format
+        description: "true when shipping_country is not 2 uppercase letters"

@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: int_amazon_shopify_orders
+    description: >
+      UNION ALL of stg_amazon_orders and stg_shopify_orders into a single
+      unified schema. Each source's native fields are mapped to shared
+      canonical column names. May still contain duplicates across ingestion runs.
+    tags: ["intermediate"]
+    columns:
+      - name: global_order_id
+        description: >
+          Prefixed order identifier — "amazon:<id>" or "shopify:<id>".
+          Used for deduplication in the next layer.
+      - name: source_system
+        description: "'amazon' or 'shopify'"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [amazon, shopify]
+      - name: order_date
+        description: Business date (DATE) of the order
+      - name: order_status
+        description: Cleaned canonical order status from the source staging model
+
+  - name: int_orders_canonical
+    description: >
+      Canonical intermediate model. Grain: 1 row per global_order_id (latest
+      version). Applies deduplication, unified customer key, status
+      standardisation, money rounding, geo canonicalisation, business flags
+      (is_test_order, is_cancelled, is_refund_or_return), DQ rollup flag, and
+      best-available event timestamp.
+    tags: ["intermediate"]
+    columns:
+      - name: global_order_id
+        description: Globally unique prefixed order key
+        tests:
+          - unique
+          - not_null
+      - name: source_system
+        description: "'amazon' or 'shopify'"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [amazon, shopify]
+      - name: global_customer_id
+        description: >
+          Prefixed customer key — "amazon:<buyer_id>" or "shopify:<customer_id>".
+          NULL when source provides no customer identifier.
+      - name: order_status_canon
+        description: >
+          Canonical order status after mapping across sources.
+          Values: CANCELLED, COMPLETED, PENDING, REFUNDED, RETURNED, SHIPPED, UNSHIPPED.
+      - name: currency_canon
+        description: Uppercased ISO-4217 currency code
+      - name: shipping_country_canon
+        description: Uppercased ISO-3166-1 alpha-2 country code
+      - name: order_total_num
+        description: Gross order total as NUMERIC, rounded to 2 decimal places
+      - name: is_test_order
+        description: "true for Shopify test orders (is_test = true)"
+      - name: is_cancelled
+        description: "true when order_status_canon = 'CANCELLED'"
+      - name: is_refund_or_return
+        description: "true when order_status_canon in ('REFUNDED', 'RETURNED')"
+      - name: dq_has_issue
+        description: >
+          true if any critical DQ check fails (null key, null created_at,
+          null/negative total, invalid currency/country format)
